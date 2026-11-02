@@ -32,11 +32,11 @@ The generated static site is in `frontend/dist/`. Deploy **`dist`**, not `fronte
 
 This is a **Vite multi-page React app**, not a React Router SPA. Every URL has its own source HTML with title, description, and social tags. Pages are assembled from reusable React components and shared structured data in `frontend/src/data/projects.ts`. Vite compiles the four HTML entries to separate routes; there is no Next.js dependency and no client-side routing dependency.
 
-## Week 5 FastAPI backend
+## FastAPI backend (Weeks 5 and 6)
 
 The repository is separated into `frontend/` (existing React/Vite site) and
-`backend/` (FastAPI, Pydantic models, in-memory Python lists, and tests).
-The frontend intentionally does not call the API yet, as required by the homework.
+`backend/` (FastAPI, Pydantic models, real project content, temporary inquiry lists, and tests).
+The frontend now calls the API for project lists, case studies, and inquiry CRUD.
 See [backend/README.md](backend/README.md) for setup, endpoint details, curl examples,
 success/error responses, and storage limitations.
 
@@ -46,6 +46,7 @@ success/error responses, and storage limitations.
 - Project search: `GET /api/projects?q=shipment&skill=Python`
 - Project detail: `GET /api/projects/{slug}`
 - Demo inquiry submission: `POST /api/inquiries`
+- Visitor-owned inquiry changes: `PUT /api/inquiries/{id}` and `DELETE /api/inquiries/{id}`
 
 Vercel keeps its Vite framework preset. `vercel.json` installs/builds `frontend/`,
 serves `frontend/dist`, and rewrites `/api/*` to the Python ASGI adapter in
@@ -82,3 +83,23 @@ The UI uses no large animation library. Motion honors `prefers-reduced-motion`. 
 - `npm run check` runs route/metadata tests, lint, TypeScript checks, and the production build. GitHub Actions checks both root and repository-subpath builds on pushes and pull requests. Tests require Node 22.12+.
 - FocusMate's benchmark measures face presence on 200 frames, not attention accuracy. The UI submits frames every 200 ms; no 30 FPS or distraction-reduction claim is made.
 - InterceptIQ's public prediction/replay demo is separate from its local API/database/queue service.
+
+
+## Week 6: frontend + API integration
+
+The homepage searches projects through `GET /api/projects`; every case study loads
+through `GET /api/projects/{slug}`. The duplicate React project array was removed:
+real project content now lives only in `backend/data/projects.json`. Loading,
+empty results, API failures, and retry actions are visible in the UI.
+
+The contact section creates inquiries with POST, edits with PUT, and deletes with
+DELETE at `/api/inquiries/{id}`. An unguessable per-inquiry edit token prevents one
+visitor from editing another visitor's submission. Tokens are retained only in the
+open tab. No public inquiry-list endpoint exposes names, emails, or messages.
+Inquiries remain temporary, as in Week 5; a restart or different Vercel instance
+can expire a record. The form explains this and offers a new submission after 404.
+No email delivery is claimed. Real contact remains the email link.
+
+For local development, start FastAPI on port 8000 and Vite on port 5173 in separate
+terminals. Vite proxies `/api` to FastAPI. Static-only hosting (such as GitHub Pages)
+does not run this Python backend; use the existing Vercel deployment for the app.

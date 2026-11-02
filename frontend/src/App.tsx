@@ -2,22 +2,12 @@ import Home from "@/pages/Home";
 import { portfolioPath, withBase } from "@/lib/paths";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { ProjectCaseStudy } from "@/components/ProjectCaseStudy";
-import { getProject, projects } from "@/data/projects";
+import { CaseStudyRoute } from "@/components/CaseStudyRoute";
 
 export default function App() {
   const path = portfolioPath(window.location.pathname);
   const match = path?.match(/^\/projects\/([^/]+)\/?$/);
   const slug = match?.[1];
-  const project = slug ? getProject(slug) : undefined;
-
-  const index = project
-    ? projects.findIndex((candidate) => candidate.slug === project.slug)
-    : -1;
-
-  const next =
-    index >= 0 ? projects[(index + 1) % projects.length] : undefined;
-
   const isHome = path === "/";
 
   return (
@@ -30,8 +20,8 @@ export default function App() {
 
       {isHome ? (
         <Home />
-      ) : project && next ? (
-        <ProjectCaseStudy project={project} nextProject={next} />
+      ) : slug ? (
+        <CaseStudyRoute slug={slug} />
       ) : (
         <main
           id="main-content"

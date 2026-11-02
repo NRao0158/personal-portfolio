@@ -1,13 +1,9 @@
-# Week 5: Portfolio FastAPI backend
+# Portfolio FastAPI backend
 
-Scaffolded with `uvx fastapi-new backend`, using Python 3.14. The generated app was extended
-in `main.py`; there is only one FastAPI instance. All three routes use Pydantic
-models and real Python lists. React is deliberately not connected to these routes.
+## Run locally
 
-## Run and test
-
-Install uv using https://docs.astral.sh/uv/getting-started/installation/ if needed.
-From this repository's root:
+Install uv from https://docs.astral.sh/uv/getting-started/installation/ if needed.
+From the repository root:
 
 ```powershell
 cd backend
@@ -15,64 +11,71 @@ uv sync --locked
 uv run fastapi dev
 ```
 
-Open http://127.0.0.1:8000/api/docs for interactive Swagger docs.
-Run tests in a separate terminal: `cd backend`, then `uv run --locked pytest`.
-Run the existing frontend separately: `cd frontend`, `npm ci`, `npm run dev`.
-
+Start the frontend separately: `cd frontend`, `npm ci`, `npm run dev`.
+Vite proxies `/api` to FastAPI on port 8000. No CORS setup is needed.
+Local interactive docs: http://127.0.0.1:8000/api/docs
 Production docs: https://personal-portfolio-indol-kappa-81.vercel.app/api/docs
-The paths are identical locally and in production.
+Tests: `uv run --locked pytest` inside `backend/`.
 
-## Three endpoints
+## Routes and UI
 
-| Method | Path | Request | Success | Errors |
-| --- | --- | --- | --- | --- |
-| GET | `/api/projects` | Optional `q` (1-100 characters), `skill` (1-50 characters) query parameters | 200: `{ "total": 3, "projects": [...] }`; search/filter the project list. `q` is a case-insensitive substring in title, category, summary, or technology; `skill` is an exact case-insensitive technology. Both filters combine with AND. No matches returns an empty list. | 422 for blank/overlong parameters |
-| GET | `/api/projects/{slug}` | Path slug: `sentinel`, `interceptiq`, or `focusmate` | 200: matching project with title, summary, category, technologies, GitHub/demo links, and disclaimer | 404 `{ "detail": "Project not found" }` |
-| POST | `/api/inquiries` | JSON: `name` (1-80 characters), `email` (valid address, max 254), `project_slug` (1-50), `message` (10-2000) | 201: validates the project, appends an Inquiry object to the Python list, returns UUID, project slug, UTC timestamp, accepted status, and temporary-storage notice | 404 for unknown project; 422 for missing/invalid/extra fields; 503 when the process reaches 500 demo inquiries |
+| Method | Path | Behavior | UI |
+| --- | --- | --- | --- |
+| GET | `/api/projects` | Return actual projects from `data/projects.json`. Optional case-insensitive substring `q` (1-100 characters) and exact technology `skill` (1-50) combine with AND. 200 with total and project list; 422 for invalid filters. | Homepage project search and form project choices |
+| GET | `/api/projects/{slug}` | Return a complete case study by slug, or 404 if unknown. | Individual case-study pages |
+| POST | `/api/inquiries` | Validate `name`, `email`, `project_slug`, `message`; append to temporary list; return 201 with UUID, timestamp, and private edit token. 422 for invalid input, 404 for unknown project, 503 if capacity reaches 500. | Create inquiry |
+| PUT | `/api/inquiries/{inquiry_id}` | Replace the visitor's own inquiry after validating the same body. 200 when updated; 401 if token missing, 403 if wrong, 404 if expired or unknown project, 422 for invalid input. | Save changes |
+| DELETE | `/api/inquiries/{inquiry_id}` | Delete the visitor's own inquiry. 204 on success; 401/403/404 as above. | Delete inquiry, then Confirm delete |
 
-Strings in inquiry requests are trimmed before length checks. Submitted inquiries
-are not publicly readable and do not send email. Use synthetic data when testing.
+PUT and DELETE require `Authorization: Bearer <edit_token>` using the random token
+returned by POST. Only a SHA-256 digest is retained on the server. The frontend
+holds the token in the current tab's React state, never in a URL. There is no public
+endpoint that lists inquiry names, emails, or messages. Editing preserves the ID
+and original timestamp. Failed validation leaves the original record unchanged.
 
-## curl examples (PowerShell)
+The inquiry form validates a trimmed name (1-80 characters), a valid email (max 254),
+a known project slug (max 50), and a trimmed message (10-2000). Unknown JSON fields
+are rejected. Every mutation response uses `Cache-Control: no-store`.
 
-```powershell
-curl.exe "http://127.0.0.1:8000/api/projects?q=shipment&skill=Python"
-curl.exe "http://127.0.0.1:8000/api/projects/sentinel"
-curl.exe "http://127.0.0.1:8000/api/projects/missing"
-```
+## Real content and temporary storage
 
-For the POST request, save this as `inquiry.json` (or enter it through Swagger):
+`backend/data/projects.json` is the sole project-content source. It contains the
+real portfolio projects, not sample records. The duplicate frontend project array
+was removed; React loads the list and case studies using fetch. TypeScript types
+remain in `frontend/src/data/projects.ts`. Loading, empty, failure, and retry states
+are shown to the visitor. Project illustrations remain clearly labeled conceptual.
+
+Inquiries intentionally remain an in-memory classroom demo from Week 5. They are
+not emailed or durable. Restarting Python, a Vercel cold start, or another function
+instance can make an inquiry unavailable; refreshing the browser also discards
+the private edit token. The form explains this and offers a new inquiry after an
+expired record. Use the portfolio email link for real messages. A database-backed
+contact service would be a separate production feature.
+
+## curl example
+
+Save the following as inquiry.json and use the interactive docs or curl:
 
 ```json
 {"name":"Demo Visitor","email":"visitor@example.com","project_slug":"sentinel","message":"How did you evaluate the failure-risk model?"}
 ```
 
 ```powershell
-curl.exe -i -X POST "http://127.0.0.1:8000/api/inquiries" -H "Content-Type: application/json" --data-binary "@inquiry.json"
+curl.exe "http://127.0.0.1:8000/api/projects?q=shipment&skill=Python"
+curl.exe "http://127.0.0.1:8000/api/projects/sentinel"
+curl.exe -X POST "http://127.0.0.1:8000/api/inquiries" -H "Content-Type: application/json" --data-binary "@inquiry.json"
 ```
-
-Replace the local origin with the production origin to test Vercel. No token is
-needed. Replace `email` with `invalid` to receive 422, or `project_slug` with
-`missing` to receive 404. Failed submissions do not append anything to the list.
-
-## Storage limitations
-
-The assignment requires in-memory lists rather than a database. Public project
-data is seeded from a snapshot of the portfolio; inquiries start empty. Restarting
-Python resets the lists. On Vercel, each instance has its own temporary list and
-cold starts/redeployments reset it. A 201 confirms an append in the handling
-process, not durable storage or delivery. Do not use this demo for real messages.
-There is no frontend contact form attached to it.
 
 ## Deployment
 
-`../api/index.py` imports this app for Vercel's Python runtime. `../vercel.json`
-keeps the existing frontend and routes `/api/*` to that function. Export runtime
-requirements after dependency changes with:
+`api/index.py` imports this single FastAPI app. `vercel.json` builds the frontend
+and routes `/api/*` to the Python function, including `backend/data/**` in its bundle.
+To change dependencies, update the uv project and export both manifests:
 
 ```powershell
 uv export --locked --no-dev --no-emit-project --no-hashes --output-file requirements.txt
 Copy-Item requirements.txt ../requirements.txt
 ```
 
-Push to `main` to trigger the existing Vercel production deployment.
+Push to main to deploy on the existing Vercel project. GitHub Actions tests the
+backend and frontend. Static-only hosts cannot execute the Python API.

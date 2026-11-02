@@ -8,10 +8,10 @@ import {
 } from "@/components/Icons";
 
 import { HeroEvidenceVisual } from "@/components/TechnicalVisuals";
-import { ProjectSection } from "@/components/ProjectSection";
+import { ProjectBrowser } from "@/components/ProjectBrowser";
+import { ContactInquiry } from "@/components/ContactInquiry";
 import { Reveal } from "@/components/Reveal";
 import { SectionHeading } from "@/components/SectionHeading";
-import { projects } from "@/data/projects";
 import { site, skills } from "@/data/site";
 
 const experiences = [
@@ -181,13 +181,7 @@ export default function Home() {
           description="Machine learning systems, backend infrastructure, and computer vision—built with an emphasis on evaluation and reliability."
         />
 
-        {projects.map((project, index) => (
-          <ProjectSection
-            key={project.slug}
-            project={project}
-            reversed={index === 1}
-          />
-        ))}
+        <ProjectBrowser />
       </section>
 
       <section
@@ -383,6 +377,7 @@ export default function Home() {
               </a>
             </div>
           </Reveal>
+          <ContactInquiry />
         </div>
       </section>
     </main>

@@ -528,3 +528,16 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* API-backed project search and visitor-owned inquiries. */
+.api-input { display: block; width: 100%; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-primary); color: var(--text-primary); padding: .8rem 1rem; font: inherit; }
+.api-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.api-input::placeholder { color: var(--text-muted); }
+.api-notice { padding: 1.1rem 0; color: var(--text-secondary); font-size: .95rem; }
+.project-search { max-width: 56rem; margin: 0 0 1.5rem; display: grid; gap: .75rem; }
+.project-search input { min-width: 12rem; width: auto; }
+.inquiry-panel { margin-top: 3rem; max-width: 48rem; border: 1px solid var(--border); border-radius: 16px; padding: clamp(1.25rem,4vw,2.25rem); background: var(--bg-secondary); }
+.inquiry-panel label, .project-search label { font-size: .95rem; font-weight: 500; }
+button { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .6; }

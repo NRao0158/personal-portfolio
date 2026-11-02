@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => {
   }
   return {
   base,
+  server: { proxy: { "/api": "http://127.0.0.1:8000" } },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },

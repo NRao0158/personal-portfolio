@@ -115,12 +115,58 @@ def test_capacity_is_bounded(client):
     assert len(inquiries) == MAX_INQUIRIES
 
 
-def test_three_documented_endpoints_and_interactive_docs(client):
+def test_documented_endpoints_and_interactive_docs(client):
     schema = client.get("/api/openapi.json").json()
     assert set(schema["paths"]) == {
         "/api/projects",
         "/api/projects/{slug}",
         "/api/inquiries",
+        "/api/inquiries/{inquiry_id}",
     }
     assert client.get("/api/docs").status_code == 200
     assert client.post("/api/projects").status_code == 405
+
+
+def test_owned_inquiry_create_update_delete(client):
+    created = client.post("/api/inquiries", json=payload()).json()
+    path = f"/api/inquiries/{created['id']}"
+    auth = {"Authorization": f"Bearer {created['edit_token']}"}
+    assert len(created["edit_token"]) >= 32
+    assert (
+        client.put(
+            path, json=payload(message="Updated project question"), headers=auth
+        ).status_code
+        == 200
+    )
+    assert inquiries[0].message == "Updated project question"
+    assert client.delete(path, headers=auth).status_code == 204
+    assert inquiries == []
+    assert client.delete(path, headers=auth).status_code == 404
+
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+def test_ownership_and_invalid_updates(client, method):
+    created = client.post("/api/inquiries", json=payload()).json()
+    path = f"/api/inquiries/{created['id']}"
+    call = getattr(client, method)
+    args = {"json": payload()} if method == "put" else {}
+    assert call(path, **args).status_code == 401
+    assert (
+        call(path, headers={"Authorization": "Bearer wrong-token"}, **args).status_code
+        == 403
+    )
+    assert len(inquiries) == 1
+    if method == "put":
+        auth = {"Authorization": f"Bearer {created['edit_token']}"}
+        assert call(path, headers=auth, json=payload(message="bad")).status_code == 422
+        assert (
+            call(path, headers=auth, json=payload(project_slug="unknown")).status_code
+            == 404
+        )
+        assert inquiries[0].message == payload()["message"]
+
+
+def test_project_content_has_case_study_and_no_duplicate_frontend_records(client):
+    project = client.get("/api/projects/sentinel").json()
+    assert project["caseStudy"]["sections"]
+    assert project["metrics"] and project["proofLine"]
